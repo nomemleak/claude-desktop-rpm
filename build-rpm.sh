@@ -108,20 +108,22 @@ verify_repo_and_download() {
     fprs="$(gpg --homedir "$gh" --batch --with-colons --show-keys "$WORK/key.asc" 2>/dev/null \
             | awk -F: '$1=="pub"{want=1; next} want && $1=="fpr"{print $10; want=0}')"
     [[ "$fprs" == "$KEY_FPR" ]] || die "unexpected signing key fingerprint(s): ${fprs:-none} (expected $KEY_FPR)"
-    gpg --homedir "$gh" --batch --quiet --import "$WORK/key.asc" 2>/dev/null
+    gpg --homedir "$gh" --batch --quiet --import "$WORK/key.asc" 2>"$WORK/import.err" \
+        || { sed 's/^/    /' "$WORK/import.err" >&2; die "cannot import the signing key"; }
 
     log "fetching and verifying repository metadata"
-    local status="$WORK/gpg.status"
+    local status="$WORK/gpg.status" err="$WORK/gpg.err"
+    gpg_fail() { sed 's/^/    /' "$err" "$status" >&2; die "$1"; }
     if fetch "$REPO_URL/dists/$SUITE/InRelease" "$WORK/InRelease"; then
         gpg --homedir "$gh" --batch --trust-model always --status-fd 3 \
-            --output "$WORK/Release" --decrypt "$WORK/InRelease" 3>"$status" 2>/dev/null \
-            || die "InRelease signature verification failed"
+            --output "$WORK/Release" --decrypt "$WORK/InRelease" 3>"$status" 2>"$err" \
+            || gpg_fail "InRelease signature verification failed"
     else
         fetch "$REPO_URL/dists/$SUITE/Release" "$WORK/Release" || die "cannot download Release"
         fetch "$REPO_URL/dists/$SUITE/Release.gpg" "$WORK/Release.gpg" || die "cannot download Release.gpg"
         gpg --homedir "$gh" --batch --trust-model always --status-fd 3 \
-            --verify "$WORK/Release.gpg" "$WORK/Release" 3>"$status" 2>/dev/null \
-            || die "Release signature verification failed"
+            --verify "$WORK/Release.gpg" "$WORK/Release" 3>"$status" 2>"$err" \
+            || gpg_fail "Release signature verification failed"
     fi
     # VALIDSIG field 12 is the primary key fingerprint.
     awk -v f="$KEY_FPR" '$2=="VALIDSIG" && $12==f {ok=1} END{exit !ok}' "$status" \
