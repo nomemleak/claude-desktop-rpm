@@ -50,7 +50,8 @@ Claude Desktop does not update itself on Linux; on Debian, apt does it. Here, ju
 1. **Verifies the download chain**, the same way apt does:
    - downloads Anthropic's signing key and checks it is exactly
      `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE` (the fingerprint in Anthropic's docs);
-   - checks the GPG signature of the repository's `InRelease` file with that key;
+   - checks the GPG signature of the repository's `Release` file with that key, and
+     refuses it once its `Valid-Until` date has passed;
    - checks the SHA256 of the `Packages` index against the signed `Release`;
    - checks the SHA256 of the `.deb` against the `Packages` index.
 
@@ -60,8 +61,11 @@ Claude Desktop does not update itself on Linux; on Debian, apt does it. Here, ju
    AppArmor profiles, and any daily cron job that re-registers the apt repository.
    Debian maintainer scripts are **not** run or converted.
 3. **Translates dependencies** with [`deps.map`](deps.map) (for example
-   `libgtk-3-0t64` → `gtk3`, `ovmf` → `edk2-ovmf`). Debian `Recommends` become RPM
-   `Recommends`, which dnf installs by default, just like apt.
+   `libgtk-3-0t64` → `gtk3`, `ovmf` → `edk2-ovmf`). Debian alternatives such as
+   `xdg-desktop-portal-gtk | xdg-desktop-portal-kde` become RPM rich dependencies
+   (`(xdg-desktop-portal-gtk or xdg-desktop-portal-kde)`), so each desktop keeps its own
+   portal. Debian `Recommends` become RPM `Recommends`, which dnf installs by default,
+   just like apt.
    Automatic dependency scanning is disabled because Electron apps bundle their own
    libraries.
 4. **Keeps setuid bits** (Electron's `chrome-sandbox`) from the archive and from

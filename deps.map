@@ -46,7 +46,22 @@ libvulkan1              vulkan-loader
 libxkbcommon0           libxkbcommon
 libxkbfile1             libxkbfile
 libwayland-client0      libwayland-client
+libpipewire-0.3-0       pipewire-libs
+libpipewire-0.3-0t64    pipewire-libs
+libxcb-dri3-0           libxcb
 xdg-utils               xdg-utils
+xdg-desktop-portal      xdg-desktop-portal
+xdg-desktop-portal-gtk  xdg-desktop-portal-gtk
+xdg-desktop-portal-gnome xdg-desktop-portal-gnome
+xdg-desktop-portal-kde  xdg-desktop-portal-kde
+libayatana-appindicator3-1 libayatana-appindicator-gtk3
+libappindicator3-1      libappindicator-gtk3
+
+# --- "move to trash" helpers (any one is enough; glib2 ships the gio tool)
+libglib2.0-bin          glib2
+gvfs                    gvfs
+trash-cli               trash-cli
+kde-cli-tools           kde-cli-tools
 desktop-file-utils      desktop-file-utils
 hicolor-icon-theme      hicolor-icon-theme
 

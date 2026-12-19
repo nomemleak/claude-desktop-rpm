@@ -49,6 +49,8 @@ refute "apt cron job removed"                    bash -c "rpm -qpl '$R' | grep -
 check "/etc file marked as config"               bash -c "rpm -qpc '$R' | grep -q defaults.conf"
 refute "shared dirs not owned"                   bash -c "rpm -qpl '$R' | grep -qx /usr/share/icons/hicolor"
 check "t64 alternative mapped (gtk3)"            bash -c "rpm -qpR '$R' | grep -qx gtk3"
+check "alternatives become rich dep"            bash -c "rpm -qpR '$R' | grep -qxF '(xdg-desktop-portal-gtk or xdg-desktop-portal-gnome or xdg-desktop-portal-kde)'"
+check "unmapped alternative ignored if another maps" bash -c "rpm -qpR '$R' | grep -qx glib2 && ! grep -q kde-runtime '$T/build.log'"
 check "versioned dep mapped (nss)"               bash -c "rpm -qpR '$R' | grep -qx nss"
 refute "unknown dep skipped"                     bash -c "rpm -qpR '$R' | grep -q foo"
 check "unknown dep reported"                     grep -q 'libfoo-unknown9' "$T/build.log"

@@ -30,7 +30,7 @@ Package: claude-desktop
 Version: $ver
 Architecture: amd64
 Maintainer: Test <test@example.invalid>
-Depends: libgtk-3-0t64 | libgtk-3-0, libnss3 (>= 3.26), libxss1, libasound2t64 | libasound2, xdg-utils (>= 1.0.2), libsecret-1-0, libc6 (>= 2.34), libfoo-unknown9
+Depends: libgtk-3-0t64 | libgtk-3-0, xdg-desktop-portal-gtk | xdg-desktop-portal-gnome | xdg-desktop-portal-kde, kde-runtime | libglib2.0-bin, libnss3 (>= 3.26), libxss1, libasound2t64 | libasound2, xdg-utils (>= 1.0.2), libsecret-1-0, libc6 (>= 2.34), libfoo-unknown9
 Recommends: qemu-system-x86, ovmf, virtiofsd, gnome-keyring
 Homepage: https://claude.ai
 Description: Claude desktop app 100% fake

@@ -285,25 +285,31 @@ map_dep() {
 }
 
 # Translate a Debian dependency field into a list of Fedora names (one per line).
+# Debian alternatives "a | b | c" become an RPM rich dependency "(a or b or c)".
 translate_deps() {
-    local field="$1" kind="$2" group alt name mapped ok
+    local field="$1" kind="$2" group alt name mapped satisfied
     [[ -z "$field" ]] && return 0
     IFS=',' read -ra groups <<<"$field"
     for group in "${groups[@]}"; do
-        ok=0
+        satisfied=0
+        local picks=()
         IFS='|' read -ra alts <<<"$group"
         for alt in "${alts[@]}"; do
             name="$(printf '%s' "$alt" | sed -E 's/\([^)]*\)//g; s/\[[^]]*\]//g; s/<[^>]*>//g; s/:[a-z0-9]+//g; s/[[:space:]]//g')"
             [[ -z "$name" ]] && continue
-            if mapped="$(map_dep "$name")"; then
-                [[ "$mapped" != "-" ]] && echo "$mapped"
-                ok=1; break
-            fi
+            mapped="$(map_dep "$name")" || continue
+            if [[ "$mapped" == "-" ]]; then satisfied=1; break; fi
+            [[ " ${picks[*]} " == *" $mapped "* ]] || picks+=("$mapped")
         done
-        if [[ $ok -eq 0 ]]; then
-            group="$(printf '%s' "$group" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
-            echo "$kind: $group" >> "$WORK/unmapped"
-        fi
+        [[ $satisfied -eq 1 ]] && continue
+        case ${#picks[@]} in
+            0)  group="$(printf '%s' "$group" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
+                echo "$kind: $group" >> "$WORK/unmapped" ;;
+            1)  echo "${picks[0]}" ;;
+            *)  local rich="${picks[0]}" p
+                for p in "${picks[@]:1}"; do rich+=" or $p"; done
+                echo "($rich)" ;;
+        esac
     done | sort -u
 }
 
