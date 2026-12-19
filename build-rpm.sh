@@ -114,32 +114,44 @@ verify_repo_and_download() {
     log "fetching and verifying repository metadata"
     local status="$WORK/gpg.status" err="$WORK/gpg.err"
     gpg_fail() { sed 's/^/    /' "$err" "$status" >&2; die "$1"; }
-    if fetch "$REPO_URL/dists/$SUITE/InRelease" "$WORK/InRelease"; then
-        gpg --homedir "$gh" --batch --trust-model always --status-fd 3 \
-            --output "$WORK/Release" --decrypt "$WORK/InRelease" 3>"$status" 2>"$err" \
-            || gpg_fail "InRelease signature verification failed"
-    else
-        fetch "$REPO_URL/dists/$SUITE/Release" "$WORK/Release" || die "cannot download Release"
-        fetch "$REPO_URL/dists/$SUITE/Release.gpg" "$WORK/Release.gpg" || die "cannot download Release.gpg"
+    # Prefer the detached signature (Release + Release.gpg). gpg does not accept the
+    # clearsigned InRelease of this repository as written (apt splits it itself before
+    # verifying), while the detached signature over the same content verifies fine.
+    if fetch "$REPO_URL/dists/$SUITE/Release" "$WORK/Release" \
+        && fetch "$REPO_URL/dists/$SUITE/Release.gpg" "$WORK/Release.gpg"; then
         gpg --homedir "$gh" --batch --trust-model always --status-fd 3 \
             --verify "$WORK/Release.gpg" "$WORK/Release" 3>"$status" 2>"$err" \
             || gpg_fail "Release signature verification failed"
+    elif fetch "$REPO_URL/dists/$SUITE/InRelease" "$WORK/InRelease"; then
+        gpg --homedir "$gh" --batch --trust-model always --status-fd 3 \
+            --yes --output "$WORK/Release" --decrypt "$WORK/InRelease" 3>"$status" 2>"$err" \
+            || gpg_fail "InRelease signature verification failed"
+    else
+        die "cannot download the repository metadata from $REPO_URL"
     fi
     # VALIDSIG field 12 is the primary key fingerprint.
     awk -v f="$KEY_FPR" '$2=="VALIDSIG" && $12==f {ok=1} END{exit !ok}' "$status" \
         || die "Release is not signed by $KEY_FPR"
 
+    # Refuse expired metadata, like apt does (protects against replay of old releases).
+    local valid_until
+    valid_until="$(awk -F': ' '$1=="Valid-Until" {print $2; exit}' "$WORK/Release")"
+    if [[ -n "$valid_until" ]]; then
+        local vu_ts
+        vu_ts="$(date -d "$valid_until" +%s 2>/dev/null)" || die "cannot parse Valid-Until: $valid_until"
+        [[ $(date +%s) -le $vu_ts ]] || die "repository metadata expired on $valid_until"
+    fi
+
     # Find the Packages index in the signed Release file and check its hash.
-    local idx="$COMPONENT/binary-$deb_arch/Packages" variant expected=""
-    for variant in "" .xz .gz; do
+    local idx="$COMPONENT/binary-$deb_arch/Packages" variant expected="" got=0
+    for variant in .xz .gz ""; do
         expected="$(awk -v f="$idx$variant" '
             /^SHA256:/ {s=1; next} /^[^ ]/ {s=0}
             s && $3==f {print $1; exit}' "$WORK/Release")"
-        [[ -n "$expected" ]] && break
+        [[ -n "$expected" ]] || continue
+        if fetch "$REPO_URL/dists/$SUITE/$idx$variant" "$WORK/Packages$variant"; then got=1; break; fi
     done
-    [[ -n "$expected" ]] || die "no SHA256 entry for $idx in Release (architecture $deb_arch not published?)"
-
-    fetch "$REPO_URL/dists/$SUITE/$idx$variant" "$WORK/Packages$variant" || die "cannot download $idx$variant"
+    [[ $got -eq 1 ]] || die "no downloadable Packages index for $deb_arch (architecture not published?)"
     [[ "$(sha256_of "$WORK/Packages$variant")" == "$expected" ]] || die "Packages index hash mismatch"
     case "$variant" in
         .xz) xz -dc "$WORK/Packages.xz" > "$WORK/Packages" ;;

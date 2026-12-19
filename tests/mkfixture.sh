@@ -51,7 +51,8 @@ mkdir -p repo/dists/stable/main/binary-amd64
   done > dists/stable/main/binary-amd64/Packages
   xz -f dists/stable/main/binary-amd64/Packages )
 P=main/binary-amd64/Packages.xz
-{ printf 'Suite: stable\nCodename: stable\nArchitectures: amd64\nComponents: main\nSHA256:\n'
+{ printf 'Suite: stable\nCodename: stable\nValid-Until: %s\nArchitectures: amd64\nComponents: main\nSHA256:\n' "$(date -u -d '+30 days' '+%a, %d %b %Y %H:%M:%S UTC')"
   printf ' %s %s %s\n' "$(sha256sum repo/dists/stable/$P|cut -d' ' -f1)" "$(stat -c%s repo/dists/stable/$P)" "$P"; } > repo/dists/stable/Release
 gpg --batch --yes --clearsign -u "$FPR" -o repo/dists/stable/InRelease repo/dists/stable/Release
+gpg --batch --yes --armor --detach-sign -u "$FPR" -o repo/dists/stable/Release.gpg repo/dists/stable/Release
 echo "fixture ready, fpr $FPR"

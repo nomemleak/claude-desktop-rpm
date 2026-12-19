@@ -58,8 +58,16 @@ check "--check prints latest"                    bash -c "bash '$S' --arch x86_6
 echo "verification"
 refute "wrong key fingerprint rejected"          env KEY_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE bash "$S" --arch x86_64 --check
 refute "tampered .deb rejected"                  env REPO_URL="http://127.0.0.1:$EVIL_PORT" bash "$S" --arch x86_64 --outdir "$T/evil-dist"
-sed -i 's/Suite: stable/Suite: evil/' "$T/evil/dists/stable/InRelease"
-refute "tampered InRelease rejected"             env REPO_URL="http://127.0.0.1:$EVIL_PORT" bash "$S" --arch x86_64 --check
+sed -i 's/Suite: stable/Suite: evil/' "$T/evil/dists/stable/Release"
+refute "tampered Release rejected"               env REPO_URL="http://127.0.0.1:$EVIL_PORT" bash "$S" --arch x86_64 --check
+# validly signed but expired metadata (replayed old release)
+sed -i "s/^Valid-Until: .*/Valid-Until: $(date -u -d '-1 day' '+%a, %d %b %Y %H:%M:%S UTC')/" "$T/evil/dists/stable/Release"
+GNUPGHOME="$T/fx/gpghome" gpg --batch --yes --armor --detach-sign -u "$KEY_FPR" -o "$T/evil/dists/stable/Release.gpg" "$T/evil/dists/stable/Release"
+refute "expired Valid-Until rejected"            env REPO_URL="http://127.0.0.1:$EVIL_PORT" bash "$S" --arch x86_64 --check
+# repository without detached signature: falls back to InRelease
+mv "$T/fx/repo/dists/stable/Release.gpg" "$T/fx/Release.gpg.bak"
+check "InRelease fallback works"                 bash -c "bash '$S' --arch x86_64 --check 2>/dev/null | grep -q 'latest: *1.0.10-2'"
+mv "$T/fx/Release.gpg.bak" "$T/fx/repo/dists/stable/Release.gpg"
 refute "unpublished arch rejected"               bash "$S" --arch aarch64 --check
 refute "local .deb of wrong arch rejected"       bash "$S" --arch aarch64 --deb "$T/fx/repo/pool/main/c/claude-desktop/claude-desktop_1.0.9-1_amd64.deb" --outdir "$T/x"
 check "local .deb mode builds"                   bash "$S" --arch x86_64 --deb "$T/fx/repo/pool/main/c/claude-desktop/claude-desktop_1.0.9-1_amd64.deb" --outdir "$T/local"
