@@ -14,7 +14,7 @@ an `.rpm` you can install with `dnf`. The application files are not modified.
 
 ```bash
 sudo dnf install rpm-build binutils gnupg2 curl tar zstd xz
-git clone https://github.com/<you>/claude-desktop-rpm.git
+git clone https://github.com/nomemleak/claude-desktop-rpm.git
 cd claude-desktop-rpm
 ./build-rpm.sh --install
 ```
