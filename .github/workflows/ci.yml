@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"   # weekly: catch dependency changes in the official .deb
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install tools
+        run: dnf install -y --setopt=install_weak_deps=False git rpm-build binutils gnupg2 curl tar zstd xz python3 dpkg ShellCheck findutils
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck -S warning build-rpm.sh tests/*.sh
+      - name: End-to-end tests (fake signed repo)
+        run: bash tests/run.sh
+
+  official-package:
+    # Converts the real package to check the conversion still works and that every
+    # Debian dependency is mapped. The rpm is NOT uploaded anywhere.
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install tools
+        run: dnf install -y --setopt=install_weak_deps=False git rpm-build binutils gnupg2 curl tar zstd xz findutils
+      - uses: actions/checkout@v4
+      - name: Build from the official repository
+        run: |
+          ./build-rpm.sh --outdir dist 2>&1 | tee build.log
+          rpm -qpR dist/*.rpm
+          if grep -q 'no Fedora mapping' build.log; then
+            echo "::warning::some Debian dependencies are not in deps.map"
+          fi
+      - name: Smoke-install (dependencies resolve on Fedora)
+        run: dnf install -y dist/*.rpm && rpm -ql claude-desktop | head -n 20
